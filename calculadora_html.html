@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora de salario — Cuidadoras 2026</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f0;color:#1a1a18;min-height:100vh;padding:16px}
+  h1{font-size:20px;font-weight:600;margin-bottom:4px;color:#1a1a18}
+  .sub{font-size:13px;color:#73726c;margin-bottom:20px}
+  .card{background:#fff;border-radius:14px;padding:18px;margin-bottom:12px;border:0.5px solid #e0ded8}
+  label{font-size:12px;color:#73726c;display:block;margin-bottom:5px}
+  .btn-group{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .btn-tipo{padding:8px 18px;border-radius:20px;font-size:13px;cursor:pointer;border:1px solid #d3d1c7;background:transparent;color:#73726c;font-weight:400;transition:all .15s}
+  .btn-tipo.active{border:2px solid #378add;background:#e6f1fb;color:#185fa5;font-weight:500}
+  .btn-paga{flex:1;padding:8px 10px;border-radius:8px;font-size:12px;cursor:pointer;border:1px solid #d3d1c7;background:transparent;color:#73726c;transition:all .15s}
+  .btn-paga.active{border:2px solid #378add;background:#e6f1fb;color:#185fa5;font-weight:500}
+  input[type=number]{width:100%;padding:10px 12px;border-radius:8px;border:1px solid #d3d1c7;font-size:15px;color:#1a1a18;background:#fff;margin-bottom:4px;-moz-appearance:textfield}
+  input[type=number]::-webkit-inner-spin-button{opacity:1}
+  .hint{font-size:11px;color:#888780;margin-bottom:14px}
+  .calc-btn{width:100%;padding:12px;border-radius:10px;font-size:15px;font-weight:600;border:none;background:#1a1a18;color:#fff;cursor:pointer;transition:opacity .15s}
+  .calc-btn:disabled{background:#d3d1c7;color:#888780;cursor:not-allowed}
+  .calc-btn:active{opacity:.85}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .metric{background:#f5f5f0;border-radius:8px;padding:10px 12px;text-align:center}
+  .metric-num{font-size:18px;font-weight:600;color:#1a1a18}
+  .metric-label{font-size:11px;color:#73726c;margin-top:2px}
+  .metric-neg .metric-num{color:#a32d2d}
+  .result-bruto{background:#f5f5f0;border-radius:8px;padding:12px;text-align:center;border:1px solid #d3d1c7}
+  .result-neto{background:#eaf3de;border-radius:8px;padding:12px;text-align:center;border:1px solid #639922}
+  .result-num{font-size:24px;font-weight:700}
+  .result-bruto .result-num{color:#1a1a18}
+  .result-neto .result-num{color:#27500a}
+  .result-tag{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;margin-bottom:2px}
+  .result-bruto .result-tag{color:#73726c}
+  .result-neto .result-tag{color:#3b6d11}
+  .nota{background:#f5f5f0;border-radius:8px;padding:10px 12px;font-size:11px;color:#73726c;line-height:1.6;margin-top:8px}
+  .nota strong{color:#444441}
+  .section-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#73726c;margin-bottom:10px}
+  .divider{height:0.5px;background:#e0ded8;margin:12px 0}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+
+<h1>¿Te están pagando lo que te corresponde?</h1>
+<p class="sub">Calculadora de salario mínimo 2026 para cuidadoras</p>
+
+<div class="card">
+  <label>Tipo de contrato</label>
+  <div class="btn-group">
+    <button class="btn-tipo" onclick="setTipo('horas')">Por horas</button>
+    <button class="btn-tipo" onclick="setTipo('externa')">Externa</button>
+    <button class="btn-tipo" onclick="setTipo('interna')">Interna</button>
+  </div>
+
+  <div id="bloque-horas" class="hidden">
+    <label>Horas trabajadas este mes</label>
+    <input type="number" id="horas" value="40" min="1" max="300" oninput="reset()">
+  </div>
+
+  <div id="bloque-externa" class="hidden">
+    <label>Horas semanales</label>
+    <input type="number" id="horas-ext" value="40" min="1" max="40" oninput="reset()">
+  </div>
+
+  <div id="bloque-pagas" class="hidden">
+    <label style="margin-top:10px">Distribución de pagas</label>
+    <div class="btn-group">
+      <button class="btn-paga active" id="p14" onclick="setPagas(14)">14 pagas (+ 2 extras)</button>
+      <button class="btn-paga" id="p12" onclick="setPagas(12)">12 pagas (prorrateada)</button>
+    </div>
+  </div>
+
+  <div id="bloque-festivos" class="hidden">
+    <label>Días festivos trabajados este mes</label>
+    <input type="number" id="festivos" value="0" min="0" max="31" oninput="reset()">
+    <p class="hint">Los festivos se pagan al doble: 9,55 € × 2 = 19,10 € por día</p>
+  </div>
+
+  <button class="calc-btn" id="btn-calc" disabled onclick="calcular()">Calcular mi salario</button>
+</div>
+
+<div class="card hidden" id="resultado">
+  <p class="section-title">Tu salario mínimo según el SMI 2026</p>
+
+  <div class="grid2" id="desglose"></div>
+  <div class="divider"></div>
+
+  <p class="section-title">Este mes</p>
+  <div class="grid2" style="margin-bottom:10px">
+    <div class="result-bruto" id="bruto-mes"></div>
+    <div class="result-neto" id="neto-mes"></div>
+  </div>
+
+  <p class="section-title">Este año</p>
+  <div class="grid2">
+    <div class="result-bruto" id="bruto-anio"></div>
+    <div class="result-neto" id="neto-anio"></div>
+  </div>
+
+  <div class="nota">
+    El neto descuenta tu cotización a la Seguridad Social: <strong>4,70% contingencias + 1,55% desempleo + 0,10% MEI = 6,35%.</strong><br><br>
+    Las empleadas de hogar están <strong>exentas de retención de IRPF</strong> por parte del empleador familiar.<br><br>
+    Si cobras menos del bruto indicado, tu empleador no está cumpliendo la ley.
+  </div>
+</div>
+
+<script>
+const SMI_HORA = 9.55;
+const SMI_14 = 1221;
+const SMI_12 = 1424.50;
+const COTIZ = 0.0635;
+
+let tipo = "";
+let pagas = 14;
+
+function setTipo(t) {
+  tipo = t;
+  document.querySelectorAll('.btn-tipo').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('bloque-horas').classList.toggle('hidden', t !== 'horas');
+  document.getElementById('bloque-externa').classList.toggle('hidden', t !== 'externa');
+  document.getElementById('bloque-pagas').classList.toggle('hidden', t === 'horas');
+  document.getElementById('bloque-festivos').classList.remove('hidden');
+  document.getElementById('btn-calc').disabled = false;
+  document.getElementById('resultado').classList.add('hidden');
+}
+
+function setPagas(p) {
+  pagas = p;
+  document.getElementById('p14').classList.toggle('active', p === 14);
+  document.getElementById('p12').classList.toggle('active', p === 12);
+  reset();
+}
+
+function reset() {
+  document.getElementById('resultado').classList.add('hidden');
+}
+
+function r(n) { return Math.round(n * 100) / 100; }
+function fmt(n) { return n.toLocaleString('es-ES', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' €'; }
+function neto(b) { return r(b * (1 - COTIZ)); }
+
+function metricHTML(num, lbl, neg) {
+  return `<div class="metric ${neg?'metric-neg':''}"><div class="metric-num">${fmt(num)}</div><div class="metric-label">${lbl}</div></div>`;
+}
+function resultHTML(el, tag, num) {
+  el.innerHTML = `<div class="result-tag">${tag}</div><div class="result-num">${fmt(num)}</div>`;
+}
+
+function calcular() {
+  const fest = Number(document.getElementById('festivos').value) || 0;
+  const plusFest = r(fest * SMI_HORA * 2);
+  let base = 0, pagaExtra = 0, mesBruto = 0, anioBruto = 0;
+
+  if (tipo === 'horas') {
+    const h = Number(document.getElementById('horas').value) || 0;
+    base = r(h * SMI_HORA);
+    mesBruto = r(base + plusFest);
+    anioBruto = r(mesBruto * 12);
+
+  } else if (tipo === 'externa') {
+    const hw = Number(document.getElementById('horas-ext').value) || 0;
+    base = r((hw / 40) * (pagas === 14 ? SMI_14 : SMI_12));
+    pagaExtra = pagas === 14 ? r(SMI_14 / 12) : 0;
+    mesBruto = r(base + plusFest);
+    anioBruto = pagas === 14 ? r((base * 12) + (pagaExtra * 2) + (plusFest * 12)) : r(mesBruto * 12);
+
+  } else if (tipo === 'interna') {
+    base = pagas === 14 ? SMI_14 : SMI_12;
+    pagaExtra = pagas === 14 ? SMI_14 : 0;
+    mesBruto = r(base + plusFest);
+    anioBruto = pagas === 14 ? r((base * 12) + (pagaExtra * 2) + (plusFest * 12)) : r(mesBruto * 12);
+  }
+
+  const mesNeto = neto(mesBruto);
+  const anioNeto = neto(anioBruto);
+  const descuento = r(mesBruto - mesNeto);
+
+  let des = metricHTML(base, 'Salario base');
+  if (pagaExtra > 0) des += metricHTML(pagaExtra, 'Paga extra (jun/dic)');
+  if (plusFest > 0) des += metricHTML(plusFest, `Plus festivos (${fest} días)`);
+  des += metricHTML(descuento, 'Cotización SS (6,35%)', true);
+  document.getElementById('desglose').innerHTML = des;
+
+  resultHTML(document.getElementById('bruto-mes'), 'BRUTO / mes', mesBruto);
+  resultHTML(document.getElementById('neto-mes'), 'NETO / mes', mesNeto);
+  resultHTML(document.getElementById('bruto-anio'), 'BRUTO / año', anioBruto);
+  resultHTML(document.getElementById('neto-anio'), 'NETO / año', anioNeto);
+
+  document.getElementById('resultado').classList.remove('hidden');
+}
+</script>
+</body>
+</html>
