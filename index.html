@@ -19,6 +19,8 @@
   input[type=number]{width:100%;padding:10px 12px;border-radius:8px;border:1px solid #d3d1c7;font-size:15px;color:#1a1a18;background:#fff;margin-bottom:4px;-moz-appearance:textfield}
   input[type=number]::-webkit-inner-spin-button{opacity:1}
   .hint{font-size:11px;color:#888780;margin-bottom:14px}
+  .warn{font-size:12px;color:#a32d2d;background:#fdecec;border:1px solid #f5c2c2;border-radius:8px;padding:8px 10px;margin-bottom:10px;display:none}
+  .warn.show{display:block}
   .calc-btn{width:100%;padding:12px;border-radius:10px;font-size:15px;font-weight:600;border:none;background:#1a1a18;color:#fff;cursor:pointer;transition:opacity .15s}
   .calc-btn:disabled{background:#d3d1c7;color:#888780;cursor:not-allowed}
   .calc-btn:active{opacity:.85}
@@ -50,19 +52,21 @@
 <div class="card">
   <label>Tipo de contrato</label>
   <div class="btn-group">
-    <button class="btn-tipo" onclick="setTipo('horas')">Por horas</button>
-    <button class="btn-tipo" onclick="setTipo('externa')">Externa</button>
-    <button class="btn-tipo" onclick="setTipo('interna')">Interna</button>
+    <button class="btn-tipo" data-tipo="horas" onclick="setTipo('horas', this)">Por horas</button>
+    <button class="btn-tipo" data-tipo="externa" onclick="setTipo('externa', this)">Externa</button>
+    <button class="btn-tipo" data-tipo="interna" onclick="setTipo('interna', this)">Interna</button>
   </div>
 
   <div id="bloque-horas" class="hidden">
     <label>Horas trabajadas este mes</label>
-    <input type="number" id="horas" value="40" min="1" max="300" oninput="reset()">
+    <input type="number" id="horas" value="40" min="1" max="200" oninput="reset()">
+    <p class="hint">Máximo razonable: 200 h/mes (jornada completa ≈ 173 h).</p>
   </div>
 
   <div id="bloque-externa" class="hidden">
     <label>Horas semanales</label>
     <input type="number" id="horas-ext" value="40" min="1" max="40" oninput="reset()">
+    <p class="hint">Jornada completa: 40 h/semana. Si trabajas más son horas extra.</p>
   </div>
 
   <div id="bloque-pagas" class="hidden">
@@ -75,9 +79,11 @@
 
   <div id="bloque-festivos" class="hidden">
     <label>Días festivos trabajados este mes</label>
-    <input type="number" id="festivos" value="0" min="0" max="31" oninput="reset()">
-    <p class="hint">Los festivos se pagan al doble: 9,55 € × 2 = 19,10 € por día</p>
+    <input type="number" id="festivos" value="0" min="0" max="5" oninput="reset()">
+    <p class="hint">Los festivos se pagan al doble. Máximo realista: 5 al mes.</p>
   </div>
+
+  <div class="warn" id="warn"></div>
 
   <button class="calc-btn" id="btn-calc" disabled onclick="calcular()">Calcular mi salario</button>
 </div>
@@ -94,7 +100,7 @@
     <div class="result-neto" id="neto-mes"></div>
   </div>
 
-  <p class="section-title">Este año</p>
+  <p class="section-title">Este año (estimado)</p>
   <div class="grid2">
     <div class="result-bruto" id="bruto-anio"></div>
     <div class="result-neto" id="neto-anio"></div>
@@ -103,6 +109,7 @@
   <div class="nota">
     El neto descuenta tu cotización a la Seguridad Social: <strong>4,70% contingencias + 1,55% desempleo + 0,10% MEI = 6,35%.</strong><br><br>
     Las empleadas de hogar están <strong>exentas de retención de IRPF</strong> por parte del empleador familiar.<br><br>
+    El cálculo anual asume condiciones similares todo el año. No incluye horas extra ni atrasos.<br><br>
     Si cobras menos del bruto indicado, tu empleador no está cumpliendo la ley.
   </div>
 </div>
@@ -116,16 +123,17 @@ const COTIZ = 0.0635;
 let tipo = "";
 let pagas = 14;
 
-function setTipo(t) {
+function setTipo(t, btn) {
   tipo = t;
   document.querySelectorAll('.btn-tipo').forEach(b => b.classList.remove('active'));
-  event.target.classList.add('active');
+  btn.classList.add('active');
   document.getElementById('bloque-horas').classList.toggle('hidden', t !== 'horas');
   document.getElementById('bloque-externa').classList.toggle('hidden', t !== 'externa');
   document.getElementById('bloque-pagas').classList.toggle('hidden', t === 'horas');
-  document.getElementById('bloque-festivos').classList.remove('hidden');
+  document.getElementById('bloque-festivos').classList.toggle('hidden', t === 'interna');
   document.getElementById('btn-calc').disabled = false;
   document.getElementById('resultado').classList.add('hidden');
+  document.getElementById('warn').classList.remove('show');
 }
 
 function setPagas(p) {
@@ -137,6 +145,7 @@ function setPagas(p) {
 
 function reset() {
   document.getElementById('resultado').classList.add('hidden');
+  document.getElementById('warn').classList.remove('show');
 }
 
 function r(n) { return Math.round(n * 100) / 100; }
@@ -150,38 +159,52 @@ function resultHTML(el, tag, num) {
   el.innerHTML = `<div class="result-tag">${tag}</div><div class="result-num">${fmt(num)}</div>`;
 }
 
+function showWarn(msg) {
+  const w = document.getElementById('warn');
+  w.textContent = msg;
+  w.classList.add('show');
+}
+
 function calcular() {
-  const fest = Number(document.getElementById('festivos').value) || 0;
-  const plusFest = r(fest * SMI_HORA * 2);
+  document.getElementById('warn').classList.remove('show');
+
+  const fest = tipo === 'interna' ? 0 : (Number(document.getElementById('festivos').value) || 0);
+  let plusFest = 0;
   let base = 0, pagaExtra = 0, mesBruto = 0, anioBruto = 0;
 
   if (tipo === 'horas') {
     const h = Number(document.getElementById('horas').value) || 0;
+    if (h <= 0) { showWarn('Introduce un número de horas válido.'); return; }
+    if (h > 200) { showWarn('Has metido más de 200 horas. La jornada máxima legal mensual ronda las 173 horas.'); return; }
+    plusFest = r(fest * SMI_HORA);
     base = r(h * SMI_HORA);
     mesBruto = r(base + plusFest);
     anioBruto = r(mesBruto * 12);
 
   } else if (tipo === 'externa') {
     const hw = Number(document.getElementById('horas-ext').value) || 0;
+    if (hw <= 0) { showWarn('Introduce un número de horas válido.'); return; }
+    if (hw > 40) { showWarn('La jornada máxima legal son 40 h/semana. Lo que exceda son horas extra.'); return; }
+    plusFest = r(fest * SMI_HORA);
     base = r((hw / 40) * (pagas === 14 ? SMI_14 : SMI_12));
-    pagaExtra = pagas === 14 ? r(SMI_14 / 12) : 0;
+    pagaExtra = pagas === 14 ? r((hw / 40) * SMI_14) : 0;
     mesBruto = r(base + plusFest);
-    anioBruto = pagas === 14 ? r((base * 12) + (pagaExtra * 2) + (plusFest * 12)) : r(mesBruto * 12);
+    anioBruto = pagas === 14 ? r((base * 12) + (pagaExtra * 2)) : r(base * 12);
 
   } else if (tipo === 'interna') {
     base = pagas === 14 ? SMI_14 : SMI_12;
     pagaExtra = pagas === 14 ? SMI_14 : 0;
-    mesBruto = r(base + plusFest);
-    anioBruto = pagas === 14 ? r((base * 12) + (pagaExtra * 2) + (plusFest * 12)) : r(mesBruto * 12);
+    mesBruto = r(base);
+    anioBruto = pagas === 14 ? r((base * 12) + (pagaExtra * 2)) : r(base * 12);
   }
 
   const mesNeto = neto(mesBruto);
   const anioNeto = neto(anioBruto);
   const descuento = r(mesBruto - mesNeto);
 
-  let des = metricHTML(base, 'Salario base');
-  if (pagaExtra > 0) des += metricHTML(pagaExtra, 'Paga extra (jun/dic)');
-  if (plusFest > 0) des += metricHTML(plusFest, `Plus festivos (${fest} días)`);
+  let des = metricHTML(base, tipo === 'horas' ? 'Salario base (horas)' : 'Salario base mensual');
+  if (pagaExtra > 0) des += metricHTML(pagaExtra, 'Paga extra (cada una)');
+  if (plusFest > 0) des += metricHTML(plusFest, `Plus festivos (${fest} día${fest>1?'s':''})`);
   des += metricHTML(descuento, 'Cotización SS (6,35%)', true);
   document.getElementById('desglose').innerHTML = des;
 
